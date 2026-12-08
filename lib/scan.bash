@@ -120,6 +120,7 @@ make_workdir() {
   WORKDIR="$(mktemp -d "${base%/}/lintlang-buildkite.XXXXXX")" ||
     setup_error "could not create a temporary directory"
   trap 'rm -rf -- "$WORKDIR"' EXIT
+  WORKDIR="$(cd "$WORKDIR" && pwd)" || setup_error "could not resolve the temporary directory"
 }
 
 prepare_lintlang() {
@@ -128,21 +129,29 @@ prepare_lintlang() {
     printf '~~~ Installing LintLang %s\n' "$VERSION"
     command -v python3 >/dev/null 2>&1 ||
       setup_error "python3 is required to install LintLang; or set install: false with lintlang on PATH"
-    python3 -m venv "$WORKDIR/venv" 2>&1 | log_safe
+    # Isolated mode (-I) run from the private directory: the checkout, user
+    # site-packages and PYTHON* variables cannot supply modules to venv,
+    # ensurepip or pip.
+    (cd "$WORKDIR" && python3 -I -m venv "$WORKDIR/venv") 2>&1 | log_safe
     [[ "${PIPESTATUS[0]}" -eq 0 ]] ||
       setup_error "python3 -m venv failed; install the Python venv module, or set install: false with lintlang on PATH"
-    "$WORKDIR/venv/bin/python" -m pip install --disable-pip-version-check --no-input --quiet \
-      --prefer-binary "lintlang==${VERSION}" 2>&1 | log_safe
+    (cd "$WORKDIR" && "$WORKDIR/venv/bin/python" -I -m pip install --disable-pip-version-check \
+      --no-input --quiet --prefer-binary "lintlang==${VERSION}") 2>&1 | log_safe
     [[ "${PIPESTATUS[0]}" -eq 0 ]] || setup_error "pip could not install lintlang==${VERSION}"
-    LINTLANG="$WORKDIR/venv/bin/lintlang"
     PYTHON="$WORKDIR/venv/bin/python"
+    # The scan runs from the checkout, so relative paths resolve there; -I keeps
+    # the checkout and PYTHON* variables out of the installed LintLang's imports.
+    LINTLANG=("$PYTHON" -I "$WORKDIR/venv/bin/lintlang")
   else
-    LINTLANG="$(command -v lintlang)" ||
+    # A LintLang supplied by the agent runs through its own launcher.
+    local lintlang_path
+    lintlang_path="$(command -v lintlang)" ||
       setup_error "install is false, but lintlang is not on PATH"
+    LINTLANG=("$lintlang_path")
     PYTHON="$(command -v python3 || true)"
   fi
 
-  INSTALLED="$("$LINTLANG" --version 2>/dev/null)" ||
+  INSTALLED="$("${LINTLANG[@]}" --version 2>/dev/null)" ||
     setup_error "could not run lintlang --version"
   if [[ "$INSTALL" == true || "$VERSION_SET" == true ]] && [[ "$INSTALLED" != "lintlang ${VERSION}" ]]; then
     setup_error "expected lintlang ${VERSION}, found: ${INSTALLED}"
@@ -165,7 +174,7 @@ run_scan() {
 
   printf '+++ LintLang scan\n'
   { printf 'Running: %s' "$INSTALLED"; printf ' %q' "${SCAN_ARGS[@]}"; printf '\n'; } | log_safe
-  "$LINTLANG" "${SCAN_ARGS[@]}" 2>&1 | log_safe
+  "${LINTLANG[@]}" "${SCAN_ARGS[@]}" 2>&1 | log_safe
   local statuses=("${PIPESTATUS[@]}")
   SCAN_STATUS="${statuses[0]}"
   if [[ "${statuses[1]}" -ne 0 ]]; then
@@ -193,7 +202,7 @@ write_annotation() {
   # Report-only rerun of the same inputs. The step status always comes from
   # the scan above.
   scan_arguments --format json
-  "$LINTLANG" "${SCAN_ARGS[@]}" >"$report" 2>/dev/null || true
+  "${LINTLANG[@]}" "${SCAN_ARGS[@]}" >"$report" 2>/dev/null || true
 
   "$PYTHON" -I - "$report" "$SCAN_STATUS" "$FAIL_ON" "$INSTALLED" >"$body" <<'PY' || return 1
 import json

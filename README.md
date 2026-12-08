@@ -113,8 +113,13 @@ result, so `soft_fail` on status 1 does not hide an installation failure.
 - With `install: false`: `lintlang` on `PATH`.
 - With `annotate: true`: `buildkite-agent` and `python3`.
 
-## Log and annotation safety
+## Safety
 
+- The plugin creates its virtual environment and runs pip in Python's isolated mode
+  (`python3 -I`) from its private temporary directory, and runs the LintLang it installed with
+  `python -I` from the checkout. Modules in the checkout, user site-packages and `PYTHON*`
+  variables are therefore not used by the bootstrap or the scan. pip still reads `PIP_*`
+  settings. With `install: false`, the agent's `lintlang` runs through its own launcher.
 - Scan output passes through a filter before it reaches the job log. Terminal control bytes
   are removed, and lines that begin with Buildkite's log-group markers (`---`, `+++`, `~~~`,
   `^^^`) are indented. Text quoted from a scanned file therefore cannot collapse, hide, restyle

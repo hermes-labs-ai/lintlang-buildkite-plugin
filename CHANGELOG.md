@@ -10,3 +10,6 @@
   installation failures exit 3.
 - Scan output is filtered so scanned text cannot inject terminal control sequences or
   Buildkite log-group markers.
+- venv and pip run with `python3 -I` from a private temporary directory, and the installed
+  LintLang runs with `python -I`, so the checkout and `PYTHON*` variables cannot supply
+  modules to them.

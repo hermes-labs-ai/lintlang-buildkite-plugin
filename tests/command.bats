@@ -33,13 +33,14 @@ fi
 exit "${FAKE_LINTLANG_STATUS:-0}"
 EOF
 
+  # The python stubs record their working directory and arguments.
   write_stub python3 <<'EOF'
 #!/usr/bin/env bash
-if [[ "${1-}" == "-m" && "${2-}" == "venv" ]]; then
-  { printf '[%s]' python3 "$@"; printf '\n'; } >>"$CALLS"
+{ printf '[%s]' python3 "cwd=$PWD" "$@"; printf '\n'; } >>"$CALLS"
+if [[ " $* " == *" -m venv "* ]]; then
   [[ "${FAKE_VENV_STATUS:-0}" -eq 0 ]] || exit "$FAKE_VENV_STATUS"
-  mkdir -p "$3/bin"
-  cp "$STUB_DIR/.venv-python" "$3/bin/python"
+  mkdir -p "${!#}/bin"
+  cp "$STUB_DIR/.venv-python" "${!#}/bin/python"
   exit 0
 fi
 [[ -n "$REAL_PYTHON3" ]] || exit 127
@@ -48,15 +49,33 @@ EOF
 
   write_stub .venv-python <<'EOF'
 #!/usr/bin/env bash
-if [[ "${1-}" == "-m" && "${2-}" == "pip" ]]; then
-  { printf '[%s]' venv-python "$@"; printf '\n'; } >>"$CALLS"
+{ printf '[%s]' venv-python "cwd=$PWD" "$@"; printf '\n'; } >>"$CALLS"
+if [[ " $* " == *" -m pip install "* ]]; then
   [[ "${FAKE_PIP_STATUS:-0}" -eq 0 ]] || exit "$FAKE_PIP_STATUS"
   cp "$STUB_DIR/.lintlang" "$(dirname "$0")/lintlang"
   exit 0
 fi
+args=("$@")
+[[ "${args[0]-}" != "-I" ]] || args=("${args[@]:1}")
+if [[ "${args[0]-}" == */venv/bin/lintlang ]]; then
+  exec "${args[@]}"
+fi
 [[ -n "$REAL_PYTHON3" ]] || exit 127
 exec "$REAL_PYTHON3" "$@"
 EOF
+}
+
+# Sets WORKDIR from the recorded venv bootstrap call.
+recorded_workdir() {
+  local call pattern
+  call="$(grep -F "[python3]" "$CALLS")"
+  pattern='^\[python3\]\[cwd=([^]]+)\]\[-I\]\[-m\]\[venv\]\[([^]]+)/venv\]$'
+  if [[ "$call" =~ $pattern ]] && [[ "${BASH_REMATCH[1]}" == "${BASH_REMATCH[2]}" ]]; then
+    WORKDIR="${BASH_REMATCH[1]}"
+    return 0
+  fi
+  echo "unexpected venv bootstrap call: $call" >&2
+  return 1
 }
 
 write_stub() {
@@ -252,10 +271,35 @@ require_python() {
 
   [ "$status" -eq 0 ]
   [[ "$output" == *"~~~ Installing LintLang 0.9.0"* ]]
-  grep -Eq "^\[python3\]\[-m\]\[venv\]\[$TMPDIR/lintlang-buildkite\.[^]/]+/venv\]$" "$CALLS"
-  grep -Fq "[venv-python][-m][pip][install][--disable-pip-version-check][--no-input][--quiet][--prefer-binary][lintlang==0.9.0]" "$CALLS"
+  recorded_workdir
+  [ "$(dirname "$WORKDIR")" = "$TMPDIR" ]
+  grep -Fq "[lintlang==0.9.0]" "$CALLS"
   grep -Fxq "[lintlang][scan][--][agents.yaml]" "$CALLS"
   [ -z "$(ls -A "$TMPDIR")" ]
+}
+
+@test "runs venv and pip in isolated mode from the private directory" {
+  export BUILDKITE_PLUGIN_LINTLANG_PATH=agents.yaml
+
+  run "$HOOK"
+
+  [ "$status" -eq 0 ]
+  recorded_workdir
+  [ "$WORKDIR" != "$PWD" ]
+  grep -Fxq "[venv-python][cwd=$WORKDIR][-I][-m][pip][install][--disable-pip-version-check][--no-input][--quiet][--prefer-binary][lintlang==0.9.0]" "$CALLS"
+  [ "$(grep -cF "[cwd=$WORKDIR]" "$CALLS")" -eq 2 ]
+}
+
+@test "runs the installed LintLang in isolated mode from the checkout" {
+  export BUILDKITE_PLUGIN_LINTLANG_PATH=agents.yaml
+
+  run "$HOOK"
+
+  [ "$status" -eq 0 ]
+  recorded_workdir
+  grep -Fxq "[venv-python][cwd=$PWD][-I][$WORKDIR/venv/bin/lintlang][--version]" "$CALLS"
+  grep -Fxq "[venv-python][cwd=$PWD][-I][$WORKDIR/venv/bin/lintlang][scan][--][agents.yaml]" "$CALLS"
+  [ "$(grep -cF "[venv-python]" "$CALLS")" -eq 3 ]
 }
 
 @test "installs a requested release" {
@@ -367,6 +411,7 @@ EOF
 
   [ "$status" -eq 0 ]
   grep -Fxq "[buildkite-agent][annotate][--style][warning][--context][lintlang-step-1]" "$CALLS"
+  grep -Fq "[python3][cwd=$PWD][-I][-][" "$CALLS"
   grep -Fq "[lintlang][scan][--format][json][--][agents.yaml]" "$CALLS"
   grep -Fq "#### LintLang: findings reported" "$ANNOTATION"
   grep -Fq "| <code>agents/&#60;b&#62;x&#124;y&#60;/b&#62;.yaml</code> | FAIL | 1 critical, 1 medium |" "$ANNOTATION"

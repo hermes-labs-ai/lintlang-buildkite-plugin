@@ -10,6 +10,8 @@ This repository is the Buildkite plugin for LintLang. The scanner itself lives i
 - Every new option needs a `plugin.yml` schema entry, a README row, a case in
   `check_known_options`, and a bats test.
 - Scanner output must go through `log_safe`. Annotations must not quote finding text.
+- Every Python call the plugin makes uses `-I`; venv and pip run from `$WORKDIR`, never
+  from the checkout. Tests assert the arguments and working directory of each call.
 
 Checks: `shellcheck hooks/command lib/scan.bash tests/smoke.bash`,
 `docker compose run --rm tests`, `docker compose run --rm lint`, and `tests/smoke.bash`
