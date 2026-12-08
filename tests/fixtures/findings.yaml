@@ -1,0 +1,4 @@
+# LintLang 0.9.0 reports H1.1 (CRITICAL): the tool has an empty description.
+tools:
+  - name: search
+    description: ""

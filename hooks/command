@@ -1,0 +1,5 @@
+#!/bin/bash
+# The agent sources hooks into its wrapper shell. Run the plugin in a child
+# process so its shell options, traps and variables stay out of the job
+# environment, and let the scan's exit status become the hook's status.
+bash "$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/lib/scan.bash"

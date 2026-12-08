@@ -1,0 +1,142 @@
+# LintLang Buildkite Plugin
+
+A [Buildkite plugin](https://buildkite.com/docs/pipelines/integrations/plugins) that runs
+[LintLang](https://github.com/hermes-labs-ai/lintlang), the offline static linter for AI agent
+configs, tool definitions and prompts, as a pipeline step.
+
+The plugin installs a pinned LintLang release into a private virtual environment, scans the
+files you name or the agent instruction files it discovers, and returns LintLang's exit status
+as the step's status. Its `command` hook replaces the default command phase, so the step needs
+no `command` of its own.
+
+## Examples
+
+Advisory scan of the agent instruction files LintLang recognizes in the checkout, such as
+`AGENTS.md`, `CLAUDE.md`, `SKILL.md`, `.mcp.json`, `.github/copilot-instructions.md` and Cursor
+`*.mdc` rules:
+
+```yaml
+steps:
+  - label: ":mag: LintLang"
+    plugins:
+      - hermes-labs-ai/lintlang#v1.0.0: ~
+```
+
+Fail the step on CRITICAL or HIGH findings in named files, and summarize the verdicts in a
+build annotation:
+
+```yaml
+steps:
+  - label: ":mag: LintLang"
+    plugins:
+      - hermes-labs-ai/lintlang#v1.0.0:
+          path:
+            - agents/
+            - .github/copilot-instructions.md
+          fail-on: fail
+          annotate: true
+```
+
+Accept reviewed existing findings and fail only on new MEDIUM or higher ones:
+
+```yaml
+steps:
+  - label: ":mag: LintLang"
+    plugins:
+      - hermes-labs-ai/lintlang#v1.0.0:
+          path: prompts/
+          baseline: .lintlang-baseline.json
+          fail-on: review
+```
+
+Create the baseline locally with
+`lintlang scan prompts/ --write-baseline .lintlang-baseline.json` and review it before
+committing. The plugin never writes one.
+
+Report gate failures without blocking the build, while setup problems still fail it:
+
+```yaml
+steps:
+  - label: ":mag: LintLang"
+    soft_fail:
+      - exit_status: 1
+    plugins:
+      - hermes-labs-ai/lintlang#v1.0.0:
+          path: agents/
+          fail-on: review
+```
+
+Use a LintLang that is already installed on the agent, and require its version:
+
+```yaml
+steps:
+  - label: ":mag: LintLang"
+    plugins:
+      - hermes-labs-ai/lintlang#v1.0.0:
+          path: agents/
+          install: false
+          version: "0.9.0"
+```
+
+## Configuration
+
+| Option | Type | Default | Description |
+| --- | --- | --- | --- |
+| `path` | string or array of strings | none | Files or directories to scan. Each entry is passed to `lintlang scan` as one literal argument. |
+| `discover` | boolean | `true` without `path`, otherwise `false` | Also scan the agent instruction files LintLang recognizes under the checkout (`--discover=.`). |
+| `fail-on` | `fail` or `review` | unset (advisory) | `fail` fails the step when any file has CRITICAL or HIGH findings; `review` also fails on MEDIUM. When unset, findings are reported and the verdict never fails the step. |
+| `baseline` | string | none | An existing, reviewed LintLang baseline. Only findings missing from it affect the verdict. |
+| `version` | string | `0.9.0` | The LintLang release to install from PyPI. Only a plain release number such as `0.9.0` is accepted. |
+| `install` | boolean | `true` | Set to `false` to use `lintlang` from the agent's `PATH`. If `version` is also set, the installed version must match it. |
+| `annotate` | boolean | `false` | Add a build annotation listing each file's verdict and finding counts. |
+
+An unknown option fails the step with status 2 before anything runs, so a misspelt `fail-on`
+cannot silently turn a gate into an advisory scan.
+
+## Exit status
+
+| Status | Meaning |
+| --- | --- |
+| 0 | The scan completed and no requested gate failed. |
+| 1 | From LintLang: the `fail-on` gate failed, a named input or the baseline could not be read, or the scan inspected no files. |
+| 2 | From LintLang: a usage error, such as `-` given as a path. From the plugin: invalid configuration. |
+| 3 | From the plugin: LintLang could not be installed or started, or the scan output could not be written to the log. |
+
+Statuses 0, 1 and 2 from LintLang pass through unchanged. Status 3 is never used for a scan
+result, so `soft_fail` on status 1 does not hide an installation failure.
+
+## Requirements
+
+- A Linux or macOS agent with `bash`.
+- With `install: true` (the default): `python3` 3.10 or later with the `venv` module, and access
+  to PyPI. pip reads the agent's usual `PIP_*` settings, such as `PIP_INDEX_URL` for a mirror.
+- With `install: false`: `lintlang` on `PATH`.
+- With `annotate: true`: `buildkite-agent` and `python3`.
+
+## Log and annotation safety
+
+- Scan output passes through a filter before it reaches the job log. Terminal control bytes
+  are removed, and lines that begin with Buildkite's log-group markers (`---`, `+++`, `~~~`,
+  `^^^`) are indented. Text quoted from a scanned file therefore cannot collapse, hide, restyle
+  or overwrite the findings.
+- Configuration values are passed to LintLang as separate arguments and are never evaluated by
+  a shell. `version` is checked against a plain release-number pattern before pip sees it.
+- The annotation contains file names, verdicts and finding counts. It never quotes finding text
+  or evidence from the scanned files; those stay in the job log.
+- The annotation comes from a second, report-only JSON scan of the same inputs. The step status
+  always comes from the first scan, and a failed annotation only prints a warning.
+- LintLang is installed in a temporary directory outside the checkout, which is removed when the
+  step finishes.
+
+## Development
+
+```sh
+docker compose run --rm tests   # bats hook tests in buildkite/plugin-tester
+docker compose run --rm lint    # plugin.yml and README checks in buildkite/plugin-linter
+shellcheck hooks/command lib/scan.bash tests/smoke.bash
+tests/smoke.bash                # real LintLang from PyPI against tests/fixtures
+```
+
+## License
+
+Apache-2.0. See [LICENSE](LICENSE).

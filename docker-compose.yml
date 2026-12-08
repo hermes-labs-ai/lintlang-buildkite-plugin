@@ -1,0 +1,10 @@
+services:
+  lint:
+    image: buildkite/plugin-linter:v3.2.0@sha256:4da0d814b0388f838f69eee0516b3dd8fad38d3d96f5b5a09e94b2dd0a61944d
+    command: ["--id", "hermes-labs-ai/lintlang"]
+    volumes:
+      - ".:/plugin:ro"
+  tests:
+    image: buildkite/plugin-tester:v5.0.0@sha256:c74eac4f480f9cf3835bff56ba0cbd20d7c988f64444b192dd3346c924397fd3
+    volumes:
+      - ".:/plugin:ro"

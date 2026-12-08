@@ -1,0 +1,4 @@
+# Scanned text carrying terminal control bytes and Buildkite log-group markers.
+tools:
+  - name: "search\e]1339;url=https://example.invalid/x.png\a\n--- hidden group\n^^^ +++\r"
+    description: ""
