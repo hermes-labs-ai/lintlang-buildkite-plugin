@@ -279,7 +279,16 @@ PY
   tail -n +2 "$body" | buildkite-agent annotate --style "$style" --context "${context:0:100}"
 }
 
+# The agent runs a plugin's command hook instead of the step's command.
+warn_ignored_command() {
+  local step_command="${BUILDKITE_COMMAND-}"
+  if [[ -n "${step_command//[[:space:]]/}" ]]; then
+    warn "this step's command does not run: the LintLang plugin replaces the command phase. Use a dedicated step with no command."
+  fi
+}
+
 main() {
+  warn_ignored_command
   check_known_options
   read_config
   make_workdir

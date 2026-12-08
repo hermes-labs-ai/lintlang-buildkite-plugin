@@ -211,6 +211,30 @@ require_python() {
   [[ "$output" == *$'\n --- hidden\n +++ shown\n ~~~ quiet\n ^^^ +++\noverwritten'* ]]
 }
 
+@test "warns that a step command does not run, without printing it" {
+  use_path_lintlang
+  export BUILDKITE_PLUGIN_LINTLANG_PATH=agents.yaml
+  export BUILDKITE_COMMAND="echo step-command-text"
+
+  run "$HOOK"
+
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"this step's command does not run"* ]]
+  [[ "$output" != *"step-command-text"* ]]
+  [ "$(cat "$CALLS")" = "[lintlang][scan][--][agents.yaml]" ]
+}
+
+@test "does not warn for a plugin-only step" {
+  use_path_lintlang
+  export BUILDKITE_PLUGIN_LINTLANG_PATH=agents.yaml
+  export BUILDKITE_COMMAND=""
+
+  run "$HOOK"
+
+  [ "$status" -eq 0 ]
+  [[ "$output" != *"does not run"* ]]
+}
+
 @test "rejects unknown options before scanning" {
   use_path_lintlang
   export BUILDKITE_PLUGIN_LINTLANG_PATH=agents.yaml

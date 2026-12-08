@@ -6,8 +6,11 @@ configs, tool definitions and prompts, as a pipeline step.
 
 The plugin installs a pinned LintLang release into a private virtual environment, scans the
 files you name or the agent instruction files it discovers, and returns LintLang's exit status
-as the step's status. Its `command` hook replaces the default command phase, so the step needs
-no `command` of its own.
+as the step's status.
+
+Use the plugin in a dedicated step that has no `command` or `commands`. Its `command` hook
+replaces the step's command phase, so any step command would not run; the plugin prints a
+warning, without the command text, when one is set.
 
 ## Examples
 
@@ -53,19 +56,6 @@ Create the baseline locally with
 `lintlang scan prompts/ --write-baseline .lintlang-baseline.json` and review it before
 committing. The plugin never writes one.
 
-Report gate failures without blocking the build, while setup problems still fail it:
-
-```yaml
-steps:
-  - label: ":mag: LintLang"
-    soft_fail:
-      - exit_status: 1
-    plugins:
-      - hermes-labs-ai/lintlang#v1.0.0:
-          path: agents/
-          fail-on: review
-```
-
 Use a LintLang that is already installed on the agent, and require its version:
 
 ```yaml
@@ -98,15 +88,17 @@ cannot silently turn a gate into an advisory scan.
 | Status | Meaning |
 | --- | --- |
 | 0 | The scan completed and no requested gate failed. |
-| 1 | From LintLang: the `fail-on` gate failed, a named input or the baseline could not be read, or the scan inspected no files. |
+| 1 | From LintLang: the `fail-on` gate failed, a named input or the baseline could not be read, or the scan inspected no files. An unexpected LintLang or Python runtime error also exits 1. |
 | 2 | From LintLang: a usage error, such as `-` given as a path. From the plugin: invalid configuration. |
 | 3 | From the plugin: LintLang could not be installed or started, or the scan output could not be written to the log. |
 
-Statuses 0, 1 and 2 from LintLang pass through unchanged. Status 3 is never used for a scan
-result, so `soft_fail` on status 1 does not hide an installation failure.
+Statuses 0, 1 and 2 from LintLang pass through unchanged. Because status 1 also covers input
+and runtime errors, `soft_fail` on status 1 would hide them. For a non-blocking scan, leave
+`fail-on` unset instead.
 
 ## Requirements
 
+- A dedicated step with no `command` or `commands` (see above).
 - A Linux or macOS agent with `bash`.
 - With `install: true` (the default): `python3` 3.10 or later with the `venv` module, and access
   to PyPI. pip reads the agent's usual `PIP_*` settings, such as `PIP_INDEX_URL` for a mirror.
