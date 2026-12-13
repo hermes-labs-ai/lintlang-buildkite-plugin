@@ -22,7 +22,7 @@ Advisory scan of the agent instruction files LintLang recognizes in the checkout
 steps:
   - label: ":mag: LintLang"
     plugins:
-      - hermes-labs-ai/lintlang#v1.0.0: ~
+      - hermes-labs-ai/lintlang#v1.0.1: ~
 ```
 
 Fail the step on CRITICAL or HIGH findings in named files, and summarize the verdicts in a
@@ -32,7 +32,7 @@ build annotation:
 steps:
   - label: ":mag: LintLang"
     plugins:
-      - hermes-labs-ai/lintlang#v1.0.0:
+      - hermes-labs-ai/lintlang#v1.0.1:
           path:
             - agents/
             - .github/copilot-instructions.md
@@ -46,7 +46,7 @@ Accept reviewed existing findings and fail only on new MEDIUM or higher ones:
 steps:
   - label: ":mag: LintLang"
     plugins:
-      - hermes-labs-ai/lintlang#v1.0.0:
+      - hermes-labs-ai/lintlang#v1.0.1:
           path: prompts/
           baseline: .lintlang-baseline.json
           fail-on: review
@@ -62,10 +62,10 @@ Use a LintLang that is already installed on the agent, and require its version:
 steps:
   - label: ":mag: LintLang"
     plugins:
-      - hermes-labs-ai/lintlang#v1.0.0:
+      - hermes-labs-ai/lintlang#v1.0.1:
           path: agents/
           install: false
-          version: "0.9.0"
+          version: "0.10.0"
 ```
 
 ## Configuration
@@ -76,7 +76,7 @@ steps:
 | `discover` | boolean | `true` without `path`, otherwise `false` | Also scan the agent instruction files LintLang recognizes under the checkout (`--discover=.`). |
 | `fail-on` | `fail` or `review` | unset (advisory) | `fail` fails the step when any file has CRITICAL or HIGH findings; `review` also fails on MEDIUM. When unset, findings are reported and the verdict never fails the step. |
 | `baseline` | string | none | An existing, reviewed LintLang baseline. Only findings missing from it affect the verdict. |
-| `version` | string | `0.9.0` | The LintLang release to install from PyPI. Only a plain release number such as `0.9.0` is accepted. |
+| `version` | string | `0.10.0` | The LintLang release to install from PyPI. Only a plain release number such as `0.10.0` is accepted. |
 | `install` | boolean | `true` | Set to `false` to use `lintlang` from the agent's `PATH`. If `version` is also set, the installed version must match it. |
 | `annotate` | boolean | `false` | Add a build annotation listing each file's verdict and finding counts. |
 
@@ -91,6 +91,11 @@ cannot silently turn a gate into an advisory scan.
 | 1 | From LintLang: the `fail-on` gate failed, a named input or the baseline could not be read, or the scan inspected no files. An unexpected LintLang or Python runtime error also exits 1. |
 | 2 | From LintLang: a usage error, such as `-` given as a path. From the plugin: invalid configuration. |
 | 3 | From the plugin: LintLang could not be installed or started, or the scan output could not be written to the log. |
+
+LintLang 0.10.0 requires UTF-8. A named Python file in another encoding returns 1,
+even alongside a valid file. A directory scan with both valid and malformed files
+can report an input error and return 0 in advisory mode. Set `fail-on: fail` to
+fail the step on that directory error as well as on CRITICAL or HIGH findings.
 
 Statuses 0, 1 and 2 from LintLang pass through unchanged. Because status 1 also covers input
 and runtime errors, `soft_fail` on status 1 would hide them. For a non-blocking scan, leave
