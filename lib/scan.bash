@@ -8,7 +8,7 @@
 set -uo pipefail
 
 readonly PREFIX="BUILDKITE_PLUGIN_LINTLANG_"
-readonly DEFAULT_VERSION="0.9.0"
+readonly DEFAULT_VERSION="0.10.0"
 readonly CONFIG_ERROR=2
 readonly SETUP_ERROR=3
 readonly VERSION_PATTERN='^[0-9]+(\.[0-9]+)*((a|b|rc)[0-9]+)?(\.post[0-9]+)?(\.dev[0-9]+)?$'

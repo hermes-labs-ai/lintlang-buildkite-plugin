@@ -17,7 +17,7 @@ setup() {
   write_stub .lintlang <<'EOF'
 #!/usr/bin/env bash
 if [[ "${1-}" == "--version" ]]; then
-  echo "lintlang ${FAKE_LINTLANG_VERSION:-0.9.0}"
+  echo "lintlang ${FAKE_LINTLANG_VERSION:-0.10.0}"
   exit 0
 fi
 { printf '[%s]' lintlang "$@"; printf '\n'; } >>"$CALLS"
@@ -259,7 +259,7 @@ require_python() {
 }
 
 @test "rejects a version that is not a plain release number" {
-  export BUILDKITE_PLUGIN_LINTLANG_VERSION="0.9.0 --index-url https://example.invalid/simple"
+  export BUILDKITE_PLUGIN_LINTLANG_VERSION="0.10.0 --index-url https://example.invalid/simple"
 
   run "$HOOK"
 
@@ -294,10 +294,10 @@ require_python() {
   run "$HOOK"
 
   [ "$status" -eq 0 ]
-  [[ "$output" == *"~~~ Installing LintLang 0.9.0"* ]]
+  [[ "$output" == *"~~~ Installing LintLang 0.10.0"* ]]
   recorded_workdir
   [ "$(dirname "$WORKDIR")" = "$TMPDIR" ]
-  grep -Fq "[lintlang==0.9.0]" "$CALLS"
+  grep -Fq "[lintlang==0.10.0]" "$CALLS"
   grep -Fxq "[lintlang][scan][--][agents.yaml]" "$CALLS"
   [ -z "$(ls -A "$TMPDIR")" ]
 }
@@ -310,7 +310,7 @@ require_python() {
   [ "$status" -eq 0 ]
   recorded_workdir
   [ "$WORKDIR" != "$PWD" ]
-  grep -Fxq "[venv-python][cwd=$WORKDIR][-I][-m][pip][install][--disable-pip-version-check][--no-input][--quiet][--prefer-binary][lintlang==0.9.0]" "$CALLS"
+  grep -Fxq "[venv-python][cwd=$WORKDIR][-I][-m][pip][install][--disable-pip-version-check][--no-input][--quiet][--prefer-binary][lintlang==0.10.0]" "$CALLS"
   [ "$(grep -cF "[cwd=$WORKDIR]" "$CALLS")" -eq 2 ]
 }
 
@@ -344,7 +344,7 @@ require_python() {
   run "$HOOK"
 
   [ "$status" -eq 3 ]
-  [[ "$output" == *"pip could not install lintlang==0.9.0"* ]]
+  [[ "$output" == *"pip could not install lintlang==0.10.0"* ]]
   refute_grep "[lintlang]" "$CALLS"
   [ -z "$(ls -A "$TMPDIR")" ]
 }
@@ -366,7 +366,7 @@ require_python() {
   run "$HOOK"
 
   [ "$status" -eq 3 ]
-  [[ "$output" == *"expected lintlang 0.9.0, found: lintlang 0.8.0"* ]]
+  [[ "$output" == *"expected lintlang 0.10.0, found: lintlang 0.8.0"* ]]
   refute_grep "[lintlang][scan]" "$CALLS"
 }
 
@@ -385,7 +385,7 @@ require_python() {
 @test "checks an explicit version against lintlang on PATH" {
   use_path_lintlang
   export BUILDKITE_PLUGIN_LINTLANG_PATH=agents.yaml
-  export BUILDKITE_PLUGIN_LINTLANG_VERSION=0.9.0
+  export BUILDKITE_PLUGIN_LINTLANG_VERSION=0.10.0
   export FAKE_LINTLANG_VERSION=0.8.9
 
   run "$HOOK"

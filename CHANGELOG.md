@@ -1,8 +1,14 @@
 # Changelog
 
-## v1.0.0 (unreleased)
+## v1.0.1 (2026-12-13)
 
-The release date is the date the `v1.0.0` tag is published.
+- Install LintLang 0.10.0 by default. A named non-UTF-8 Python file alongside valid
+  instructions now produces an input error and exit 1. The previous default could
+  skip the file and return 0. Explicit version pins still take precedence.
+- Discovery now includes Kiro steering files, Claude Code project subagents and
+  legacy Windsurf rules. Existing gates may report new findings.
+
+## v1.0.0 (2026-12-08)
 
 - `command` hook that installs a pinned LintLang release (default 0.9.0) in a private
   virtual environment and runs `lintlang scan` on named paths or discovered agent
