@@ -8,15 +8,23 @@ The plugin installs a pinned LintLang release into a private virtual environment
 files you name or the agent instruction files it discovers, and returns LintLang's exit status
 as the step's status.
 
+## Requirements
+
 Use the plugin in a dedicated step that has no `command` or `commands`. Its `command` hook
-replaces the step's command phase, so any step command would not run; the plugin prints a
-warning, without the command text, when one is set.
+replaces the step's command phase. If you set a command, the plugin skips it and prints
+a warning without showing the command text.
+
+Use a Linux or macOS agent with Bash. By default, the plugin needs Python 3.10+
+(`python3`) with `venv` and access to PyPI. pip honors the agent's `PIP_*` settings,
+including `PIP_INDEX_URL` for a mirror. To use `lintlang` on the agent's `PATH`
+instead, set `install: false`.
 
 ## Examples
 
-Advisory scan of the agent instruction files LintLang recognizes in the checkout, such as
+The default step reports findings without enforcing a severity threshold.
+It fails if it discovers no files to scan. Recognized files include
 `AGENTS.md`, `CLAUDE.md`, `SKILL.md`, `.mcp.json`, `.github/copilot-instructions.md` and Cursor
-`*.mdc` rules:
+`*.mdc` rules.
 
 ```yaml
 steps:
@@ -25,8 +33,9 @@ steps:
       - hermes-labs-ai/lintlang#v1.0.1: ~
 ```
 
-Fail the step on CRITICAL or HIGH findings in named files, and summarize the verdicts in a
-build annotation:
+To fail the step on CRITICAL or HIGH findings, set `fail-on: fail`. Replace the paths
+below with files or directories in your checkout. The optional `annotate: true`
+setting adds a build annotation and requires `buildkite-agent` and `python3`.
 
 ```yaml
 steps:
@@ -39,6 +48,10 @@ steps:
           fail-on: fail
           annotate: true
 ```
+
+The [Hermes Labs Buildkite guide](https://lintlang.ai/integrations/buildkite#verify-the-step)
+shows how to check that a missing tool description fails the step and a clean
+`AGENTS.md` passes.
 
 Accept reviewed existing findings and fail only on new MEDIUM or higher ones:
 
@@ -100,15 +113,6 @@ fail the step on that directory error as well as on CRITICAL or HIGH findings.
 Statuses 0, 1 and 2 from LintLang pass through unchanged. Because status 1 also covers input
 and runtime errors, `soft_fail` on status 1 would hide them. For a non-blocking scan, leave
 `fail-on` unset instead.
-
-## Requirements
-
-- A dedicated step with no `command` or `commands` (see above).
-- A Linux or macOS agent with `bash`.
-- With `install: true` (the default): `python3` 3.10 or later with the `venv` module, and access
-  to PyPI. pip reads the agent's usual `PIP_*` settings, such as `PIP_INDEX_URL` for a mirror.
-- With `install: false`: `lintlang` on `PATH`.
-- With `annotate: true`: `buildkite-agent` and `python3`.
 
 ## Safety
 
